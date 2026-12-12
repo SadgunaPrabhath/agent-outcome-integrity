@@ -69,7 +69,7 @@ export default function VerificationPage() {
             <select
               value={selected}
               onChange={(e) => setSelected(e.target.value)}
-              className="min-w-96 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 focus:border-sky-500 focus:outline-none"
+              className="max-w-full rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 focus:border-sky-500 focus:outline-none"
             >
               {(runs ?? []).map((r) => (
                 <option key={r.run_id} value={r.run_id}>
