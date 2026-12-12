@@ -25,3 +25,44 @@ body {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+:root {color-scheme:dark}
+body {font-family:Inter,system-ui,sans-serif;background:#0b0e14}
+main {background:radial-gradient(ellipse at top right,#152034,transparent 52%)}
+main h1 {font-size:clamp(25px,3vw,34px);letter-spacing:-.045em;font-weight:600}
+aside {background:#0c1018!important}
+aside nav a[aria-current] {box-shadow:inset 3px 0 #70e6c3;background:#16292b}
+.text-zinc-500,.text-zinc-600 {color:#99a6b9}
+.desk {font-size:14px;overflow-wrap:anywhere}
+.desk small {display:block;color:#9eafc8;font:11px/1.6 var(--font-mono);letter-spacing:.045em}
+.desk p {color:#aab6c7;line-height:1.6;margin:8px 0 15px}
+.panel {border:1px solid #293343;background:#121923;padding:24px;border-radius:15px}
+.highlight {background:linear-gradient(120deg,#201921,#161b28);border-color:#453041}
+.desk a {color:#a5d7ff}
+.desk a:hover {color:white}
+.tools {display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:15px 0 22px}
+.tools :is(button,select,input:not([type=checkbox])) {padding:9px 15px;border-radius:8px;border:1px solid #354054;background:#192232;max-width:100%}
+button:not(:disabled){cursor:pointer}
+.tools button:hover,.record:hover {background:#222f43}
+button:disabled {opacity:.5}
+.track {height:12px;background:#263041;border-radius:4px;margin-top:7px}
+.track div {height:100%;border-radius:inherit}
+.strip {display:flex;gap:4px;margin:20px 0}
+.strip a {flex:1;min-width:0;max-width:43px;height:39px;border-radius:3px;background:#929fb5}
+.strip [data-state=VERIFIED]{background:#56dfbb}
+.strip [data-state=FAILED]{background:#f8869c}
+.strip [data-state=PARTIAL]{background:#f3bb5d}
+.strip a:hover {transform:translateY(-4px)}
+.record {display:grid;grid-template-columns:1.2fr 1.3fr 1fr 96px;gap:10px;align-items:center;border-bottom:1px solid #263142;padding:15px 5px}
+.record span:last-child{justify-self:start}
+@media(max-width:800px){
+ body>div.flex{flex-direction:column}
+ aside {width:100%!important}
+ aside>div:last-child,aside nav a>div:last-child {display:none}
+ aside nav {display:flex;overflow:auto}
+ aside nav a {white-space:nowrap}
+ main>div {padding:14px!important}
+ .panel {padding:15px}
+ .record {grid-template-columns:1fr 1fr;font-size:12px}
+ .strip {gap:2px}
+}
