@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import UTC
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, defer
 
 from engine.orchestrator.result import RunResult
 from engine.tracing import redact
@@ -95,14 +96,31 @@ class RunRepository:
         return row
 
     # --- queries -------------------------------------------------------------
-    def list_runs(self, limit: int = 100, offset: int = 0) -> list[dict[str, Any]]:
-        stmt = (
-            select(RunRow)
-            .order_by(RunRow.started_at.desc())
+    def list_runs(self, limit=100, offset=0, **filters):
+        return self.search(limit, offset, **filters)["runs"]
+
+    def search(
+        self, limit: int, offset: int, q: str = "", outcome: str = "", flagged: bool = False
+    ) -> dict[str, Any]:
+        stmt = select(RunRow)
+        if q:
+            stmt = stmt.where(
+                RunRow.task_id.icontains(q, autoescape=True)
+                | RunRow.scenario.icontains(q, autoescape=True)
+                | RunRow.run_id.icontains(q, autoescape=True)
+            )
+        if outcome:
+            stmt = stmt.where(RunRow.final_outcome == outcome)
+        if flagged:
+            stmt = stmt.where(RunRow.false_completion.is_(True))
+        count = self.session.scalar(stmt.with_only_columns(func.count(RunRow.run_id)))
+        page = (
+            stmt.options(defer(RunRow.result_json))
+            .order_by(RunRow.started_at.desc(), RunRow.run_id.desc())
             .limit(limit)
             .offset(offset)
         )
-        return [_summary(r) for r in self.session.scalars(stmt)]
+        return {"runs": [_summary(r) for r in self.session.scalars(page)], "total": count}
 
     def get_run(self, run_id: str) -> dict[str, Any] | None:
         row = self.session.get(RunRow, run_id)
@@ -129,26 +147,25 @@ class RunRepository:
         return [e.payload_json for e in self.session.scalars(stmt)]
 
     def aggregate_metrics(self) -> dict[str, Any]:
-        rows = list(self.session.scalars(select(RunRow)))
-        n = len(rows)
-        if n == 0:
+        def counts(column):
+            return dict(self.session.execute(select(column, func.count()).group_by(column)).all())
+
+        outcome_counts = counts(RunRow.final_outcome)
+        n = sum(outcome_counts.values())
+        if not n:
             return {"total_runs": 0}
-        apparent = sum(r.agent_claimed_success for r in rows)
-        verified = sum(r.final_outcome == "VERIFIED" for r in rows)
-        false_completions = sum(r.false_completion for r in rows)
-        outcome_counts: dict[str, int] = {}
-        failure_counts: dict[str, int] = {}
-        for r in rows:
-            outcome_counts[r.final_outcome] = outcome_counts.get(r.final_outcome, 0) + 1
-            if r.failure_class:
-                failure_counts[r.failure_class] = failure_counts.get(r.failure_class, 0) + 1
+        failure_counts = counts(RunRow.failure_class)
+        failure_counts.pop(None, None)
+        apparent = counts(RunRow.agent_claimed_success).get(True, 0)
+        verified = outcome_counts.get("VERIFIED", 0)
+        false_completions = counts(RunRow.false_completion).get(True, 0)
         return {
             "total_runs": n,
             "apparent_success_rate": round(apparent / n, 4),
             "verified_success_rate": round(verified / n, 4),
             "false_completion_rate": round(false_completions / apparent, 4) if apparent else None,
             "outcome_integrity": round(verified / n, 4),
-            "recovered_runs": sum(r.recovered for r in rows),
+            "recovered_runs": counts(RunRow.recovered).get(True, 0),
             "outcome_counts": outcome_counts,
             "failure_class_counts": failure_counts,
         }
@@ -171,6 +188,6 @@ def _summary(r: RunRow) -> dict[str, Any]:
         "confidence": r.confidence,
         "recovered": r.recovered,
         "recovery_attempts": r.recovery_attempts,
-        "started_at": r.started_at.isoformat() if r.started_at else None,
-        "ended_at": r.ended_at.isoformat() if r.ended_at else None,
+        "started_at": r.started_at.replace(tzinfo=UTC).isoformat() if r.started_at else None,
+        "ended_at": r.ended_at.replace(tzinfo=UTC).isoformat() if r.ended_at else None,
     }
