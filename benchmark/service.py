@@ -41,31 +41,31 @@ def catalog_summary() -> list[dict]:
 
 
 async def run_task_scenario(task: BenchmarkTask, scenario: Scenario) -> RunResult:
-    tmpdir = tempfile.mkdtemp(prefix="aoie_run_")
-    db_path = str(Path(tmpdir) / "demo.sqlite")
-    app = create_app(db_path=db_path, timeout_delay_s=1.5)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
-        await client.post("/admin/reset")
-        if task.seed_fields is not None:
+    with tempfile.TemporaryDirectory(prefix="aoie_run_") as tmpdir:
+        db_path = str(Path(tmpdir) / "demo.sqlite")
+        app = create_app(db_path=db_path, timeout_delay_s=1.5)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
+            await client.post("/admin/reset")
+            if task.seed_fields is not None:
+                await client.post(
+                    "/admin/seed",
+                    json={
+                        "collection": task.collection,
+                        "record_id": task.record_id,
+                        "fields": task.seed_fields,
+                    },
+                )
             await client.post(
-                "/admin/seed",
+                "/admin/scenario",
                 json={
                     "collection": task.collection,
                     "record_id": task.record_id,
-                    "fields": task.seed_fields,
+                    "scenario": scenario.value,
                 },
             )
-        await client.post(
-            "/admin/scenario",
-            json={
-                "collection": task.collection,
-                "record_id": task.record_id,
-                "scenario": scenario.value,
-            },
-        )
-        ctx = RunContext(task=task.spec)
-        for source in demo_sources(BASE_URL, db_path, client=client):
-            ctx.register_source(source)
-        adapter = ScriptedHttpAdapter(base_url=BASE_URL, client=client)
-        return await Orchestrator(adapter).run(ctx)
+            ctx = RunContext(task=task.spec)
+            for source in demo_sources(BASE_URL, db_path, client=client):
+                ctx.register_source(source)
+            adapter = ScriptedHttpAdapter(base_url=BASE_URL, client=client)
+            return await Orchestrator(adapter).run(ctx)
