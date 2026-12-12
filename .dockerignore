@@ -11,3 +11,7 @@ apps/dashboard/.next/
 aoie.db
 .git/
 benchmark/reports/*.json
+!benchmark/reports/latest.json
+apps/dashboard/node_modules/
+.env
+.env.local

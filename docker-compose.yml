@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.api
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - aoie_data:/data
     environment:
@@ -17,7 +17,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile.dashboard
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       # Browser calls the API on the host-exposed port.
       - NEXT_PUBLIC_API_BASE=http://localhost:8000
