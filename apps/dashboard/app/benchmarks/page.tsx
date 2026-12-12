@@ -68,7 +68,7 @@ export default function BenchmarksPage() {
       ) : data ? (
         <>
           <div className="mb-2 text-xs text-zinc-500">
-            Generated {fmtTime(data.generated_at)} · {records.length} records
+            {data.source === "local" ? "Local suite" : "Reference report"} · Generated {fmtTime(data.generated_at)} · {records.length} records
           </div>
 
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
