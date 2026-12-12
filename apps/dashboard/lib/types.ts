@@ -199,6 +199,7 @@ export interface BenchRecord {
 }
 
 export interface BenchmarkLatest {
+  source?: string;
   generated_at: string;
   metrics: BenchmarkMetrics;
   records: BenchRecord[];
