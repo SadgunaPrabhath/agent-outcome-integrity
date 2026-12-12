@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { API_BASE } from "@/lib/api";
 
 const NAV = [
-  { href: "/", label: "Overview", desc: "Metrics & trigger" },
-  { href: "/runs", label: "Runs", desc: "All verified runs" },
+  { href: "/", label: "Overview", desc: "Monitor & execute" },
+  { href: "/runs", label: "Runs", desc: "Search & inspect" },
   { href: "/verification", label: "Verification", desc: "Source evidence" },
   { href: "/benchmarks", label: "Benchmarks", desc: "Suite results" },
   { href: "/failures", label: "Failures", desc: "Taxonomy" },
@@ -37,7 +37,7 @@ export function Sidebar() {
               : pathname.startsWith(item.href);
           return (
             <Link
-              key={item.href}
+              key={item.href} aria-current={active ? "page" : undefined}
               href={item.href}
               className={`group mb-0.5 block rounded-md px-3 py-2 transition-colors ${
                 active
