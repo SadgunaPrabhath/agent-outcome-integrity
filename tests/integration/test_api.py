@@ -87,3 +87,32 @@ def test_suite_publishes_fresh_report(client, monkeypatch):
     assert (
         len(report["records"]) == len(task.scenarios) == client.get("/metrics").json()["total_runs"]
     )
+
+
+def test_operator_access(tmp_path, monkeypatch):
+    from apps.api.main import create_api_app
+
+    db.configure(f"sqlite:///{tmp_path / 'protected.db'}")
+    monkeypatch.setenv("AOIE_API_TOKEN", "")
+    with pytest.raises(ValueError):
+        create_api_app()
+    token = "a" * 64
+    monkeypatch.setenv("AOIE_API_TOKEN", token)
+    with TestClient(create_api_app()) as c:
+        assert c.get("/healthz").status_code == 200
+        for path in ("/runs", "/metrics", "/docs", "/openapi.json", "/access"):
+            assert c.get(path).status_code == 401
+        assert c.post("/benchmark/run").status_code == 401
+        assert c.get("/runs", headers={"Authorization": "Bearer bad"}).status_code == 401
+        headers = {"Authorization": "Bearer " + token}
+        assert c.get("/access", headers=headers).json() == {"protected": True}
+        assert c.get("/runs", headers=headers).headers["cache-control"] == "no-store"
+        preflight = c.options(
+            "/access",
+            headers={
+                "Origin": "http://127.0.0.1:3000",
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization",
+            },
+        )
+        assert preflight.status_code == 200
