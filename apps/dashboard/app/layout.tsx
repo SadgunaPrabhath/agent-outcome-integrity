@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Access } from "./Access";
 import { Sidebar } from "@/components/Sidebar";
 
 export const metadata: Metadata = {
@@ -16,12 +17,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <div className="flex min-h-screen">
+        <Access><div className="flex min-h-screen">
           <Sidebar />
           <main className="min-w-0 flex-1">
             <div className="mx-auto max-w-7xl px-6 py-6">{children}</div>
           </main>
         </div>
+        </Access>
       </body>
     </html>
   );
