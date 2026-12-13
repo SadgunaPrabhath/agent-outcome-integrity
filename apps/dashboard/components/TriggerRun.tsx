@@ -16,7 +16,7 @@ export function TriggerRun({ onDone }: { onDone?: () => void }) {
   const [runErr, setRunErr] = useState<string | null>(null);
 
   const selectedTask = useMemo(
-    () => catalog?.tasks.find((t) => t.task_id === taskId),
+    () => catalog?.tasks.find((t) => t.task_id === (taskId || catalog.tasks[0]?.task_id)),
     [catalog, taskId],
   );
 
@@ -58,7 +58,7 @@ export function TriggerRun({ onDone }: { onDone?: () => void }) {
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1">
+        <label className="flex max-w-full flex-col gap-1">
           <span className="text-[11px] uppercase tracking-wider text-zinc-500">Task</span>
           <select
             value={effectiveTask}
@@ -67,7 +67,7 @@ export function TriggerRun({ onDone }: { onDone?: () => void }) {
               setTaskId(e.target.value);
               setScenario("");
             }}
-            className="min-w-56 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 focus:border-sky-500 focus:outline-none"
+            className="max-w-full w-80 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-100 focus:border-sky-500 focus:outline-none"
           >
             {(catalog?.tasks ?? []).map((t) => (
               <option key={t.task_id} value={t.task_id}>
@@ -77,7 +77,7 @@ export function TriggerRun({ onDone }: { onDone?: () => void }) {
           </select>
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex max-w-full flex-col gap-1">
           <span className="text-[11px] uppercase tracking-wider text-zinc-500">Scenario</span>
           <select
             value={effectiveScenario}

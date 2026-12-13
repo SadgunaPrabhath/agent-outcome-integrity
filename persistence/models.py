@@ -96,3 +96,10 @@ class RecoveryAttemptRow(Base):
     outcome_after: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     run: Mapped[RunRow] = relationship(back_populates="recoveries")
+
+
+class SuiteReport(Base):
+    __tablename__ = "suite_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    payload: Mapped[dict] = mapped_column(JSON)

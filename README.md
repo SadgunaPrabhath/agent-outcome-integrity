@@ -6,9 +6,36 @@ AOIE checks whether an agent's claimed action actually changed persistent state.
 
 For example, an agent may click **Save** and see a success message while the server keeps the old value. AOIE checks the stored state separately, so a successful-looking interface is not treated as proof of completion.
 
-> Status: **early-stage, working MVP.** The engine, controlled demo environment, deterministic benchmark, persistence, REST API, and dashboard are implemented and tested. A **Playwright browser adapter**, an **LLM tool-using adapter** (keyless mock for CI, real Claude backend), the **Visual/Semantic verification tiers**, and a **real LLM semantic-judge backend** are now implemented. Every number below is measured from the included benchmark — nothing is hand-authored.
+**41 controlled runs · 29 success claims · 10 verified outcomes · 37 verdicts matched ground truth.** Four stale reads produced unresolved conflicts. These are deterministic test cases, so the rates describe this suite only.
 
----
+![AOIE dashboard displaying the 41-run benchmark](docs/monitor.png)
+
+[Start locally](#quick-start) · [Verify your own data](#verify-an-external-update) · [Inspect the benchmark](benchmark/reports/latest.md) · [Architecture](#architecture)
+
+## Try a false completion
+
+1. Run `docker compose up --build` or use the native setup below. Open [Overview](http://localhost:3000).
+2. Select **profile_name** and **fail_backend_write**. Click **Run**. Compare the positive UI signal with the failed API and database checks.
+3. Export the run as JSON. Repeat with **none** and compare the two run IDs under **Runs**.
+4. Open **Benchmarks** and run the suite. The packaged reference is replaced in the UI by the latest completed local suite. Overview totals include all saved activity, including manual runs.
+
+## Verify an external update
+
+An external agent says it shipped order 42. Check the actual text field from a trusted local database after the agent finishes. The CLI performs no write or retry against the source.
+
+```bash
+python -m engine.inspect_sqlite orders.db orders id 42 status shipped
+```
+
+Arguments are database, table, key column, record key, value column and expected text. Use simple identifiers and a unique key. Exit codes are **0** for verified, **1** for mismatch and **2** for inconclusive or invalid input. Missing records, duplicate matches and unreadable data stay unresolved. This verifies current state, not which actor caused it.
+
+Use `--save` only for non-sensitive records to include the check in the dashboard. Keep the source separate from AOIE's history database. Expected and observed values may appear in local history and exports. The CLI prints a summary by default. The dashboard uses the same history when started from the same directory with the same `AOIE_DB_URL`.
+
+## Operating scope
+
+Designed for a single trusted operator. Keep the unauthenticated API and dashboard on loopback. Run one API worker for the benchmark lock. The dashboard launches controlled tasks only. External checks run locally via Python. Before shared hosting, add authentication, access controls, retention limits and worker coordination.
+
+Search saved runs with `GET /runs?q=profile&flagged=true&limit=20&offset=0`. Filter by `outcome` to narrow the result. The response contains the matching total and up to 200 summaries. Open [API documentation](http://localhost:8000/docs) for the full contract.
 
 ## The central story
 
@@ -231,7 +258,7 @@ Primary: **How large is the gap between agent-reported task completion and indep
 - **Database verification requires access to the target's DB** — only possible in controlled environments. For third-party targets, only API/DOM/Network apply. This is stated, not hidden.
 - **Visual (0.5) and Semantic (0.4) verifiers are implemented** as last-resort tiers (`engine/verification/{visual,semantic}.py`). The Visual tier consumes real captured screenshots via a dependency-free PNG→grayscale→aHash pipeline (`engine/observation/ScreenshotStateSource`). The Semantic tier's default judge is a labelled lexical heuristic (keyless); a real LLM judge (`AnthropicSemanticJudge`) drops in via `VerificationEngine(judge=...)`, capped at the SEMANTIC tier so it can never outrank a backend read. The aggregate benchmark still exercises the deterministic tiers, where trustworthy verdicts come from.
 - **Metrics are from the included demo benchmark**, not from production agents. Not yet measured against real-world agents.
-- **Migrations**: the MVP uses `create_all`; Alembic migrations are a hardening follow-up.
+- **Migrations**: the local service uses `create_all`; Alembic migrations are a hardening follow-up.
 
 ---
 

@@ -58,6 +58,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  search: (params: URLSearchParams) =>
+    request<{runs: RunSummary[], total: number}>(`/runs?${params}`),
+
   health: () => request<{ status: string }>("/healthz"),
 
   catalog: () => request<Catalog>("/catalog"),
@@ -75,15 +78,15 @@ export const api = {
       body: JSON.stringify({ task_id, scenario }),
     }),
 
-  getRun: (runId: string) => request<RunResult>(`/runs/${runId}`),
+  getRun: (runId: string) => request<RunResult>(`/runs/${encodeURIComponent(runId)}`),
 
   getVerification: (runId: string) =>
-    request<{ results: VerifierResult[] }>(`/runs/${runId}/verification`).then(
+    request<{ results: VerifierResult[] }>(`/runs/${encodeURIComponent(runId)}/verification`).then(
       (d) => d.results,
     ),
 
   getEvidence: (runId: string) =>
-    request<{ evidence: Evidence[] }>(`/runs/${runId}/evidence`).then(
+    request<{ evidence: Evidence[] }>(`/runs/${encodeURIComponent(runId)}/evidence`).then(
       (d) => d.evidence,
     ),
 

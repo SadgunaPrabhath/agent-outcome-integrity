@@ -1,126 +1,51 @@
 "use client";
-
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { useFetch } from "@/lib/useFetch";
-import type { Metrics } from "@/lib/types";
-import { pct, num, outcomeTone } from "@/lib/format";
-import { PageHeader } from "@/components/PageHeader";
-import { MetricCard } from "@/components/MetricCard";
-import { BarChart, type BarDatum } from "@/components/BarChart";
-import { Card, Loading, ErrorState, EmptyState } from "@/components/States";
+import { pct } from "@/lib/format";
 import { TriggerRun } from "@/components/TriggerRun";
+import { ErrorState, Loading } from "@/components/States";
+import { StatusPill } from "@/components/StatusPill";
 
-const OUTCOME_TONE: Record<string, string> = {
-  VERIFIED: "green",
-  FAILED: "red",
-  PARTIAL: "amber",
-  UNKNOWN: "gray",
-};
-
-export default function OverviewPage() {
-  const { data, loading, error, reload } = useFetch<Metrics>(() => api.metrics(), []);
-
-  const outcomeData: BarDatum[] = Object.entries(data?.outcome_counts ?? {})
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, value]) => ({ label, value, tone: OUTCOME_TONE[label] ?? "gray" }));
-
-  const failureData: BarDatum[] = Object.entries(data?.failure_class_counts ?? {})
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, value]) => ({ label, value, tone: "red" }));
-
-  const hasRuns = (data?.total_runs ?? 0) > 0;
-
-  return (
-    <div>
-      <PageHeader
-        title="Overview"
-        description="AOIE independently verifies whether an agent actually achieved the persistent state it claimed. The gap between apparent and verified success is where false completions hide."
-        actions={
-          <button
-            onClick={reload}
-            className="rounded border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-          >
-            Refresh
-          </button>
-        }
-      />
-
-      <div className="mb-6">
-        <TriggerRun onDone={reload} />
-      </div>
-
-      {loading ? (
-        <Loading label="Loading metrics…" />
-      ) : error ? (
-        <ErrorState message={error} onRetry={reload} />
-      ) : !hasRuns ? (
-        <EmptyState
-          title="No runs yet"
-          hint="Trigger a run above to populate metrics, or run the benchmark suite from the Benchmarks page."
-        />
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-            <MetricCard label="Total runs" value={num(data?.total_runs)} />
-            <MetricCard
-              label="Apparent success"
-              value={pct(data?.apparent_success_rate)}
-              sub="what the agent claimed"
-              accent="blue"
-            />
-            <MetricCard
-              label="Verified success"
-              value={pct(data?.verified_success_rate)}
-              sub="what AOIE confirmed"
-              accent="green"
-            />
-            <MetricCard
-              label="False completion rate"
-              value={pct(data?.false_completion_rate)}
-              sub="claimed success, not verified"
-              hero
-            />
-            <MetricCard
-              label="Outcome integrity"
-              value={pct(data?.outcome_integrity)}
-              accent="green"
-            />
-            <MetricCard
-              label="Recovered runs"
-              value={num(data?.recovered_runs)}
-              sub="verified after recovery"
-              accent="amber"
-            />
-          </div>
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <Card title="Outcome distribution">
-              <BarChart data={outcomeData} emptyLabel="No outcomes recorded" />
-            </Card>
-            <Card title="Failure class frequency">
-              <BarChart data={failureData} emptyLabel="No failures classified" />
-            </Card>
-          </div>
-
-          <div className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900/40 p-4">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-              <span className="text-zinc-500">The gap:</span>
-              <span className={`font-mono ${outcomeTone("UNKNOWN").text}`}>
-                agents claimed success on{" "}
-                <b className="text-sky-300">{pct(data?.apparent_success_rate)}</b> of runs
-              </span>
-              <span className="text-zinc-600">but AOIE could only verify</span>
-              <span className="font-mono">
-                <b className="text-emerald-300">{pct(data?.verified_success_rate)}</b>
-              </span>
-              <span className="text-zinc-600">— a</span>
-              <span className="font-mono font-semibold text-rose-300">
-                {pct(data?.false_completion_rate)} false-completion rate.
-              </span>
-            </div>
-          </div>
-        </>
-      )}
+export default function Overview(){
+  const {data,loading,error,reload}=useFetch(async()=>{
+    const [metrics,runs]=await Promise.all([api.metrics(),api.listRuns(36)]);
+    return {metrics,runs};
+  },[]);
+  const m=data?.metrics;
+  return <section className="desk">
+    <div className="tools justify-between">
+      <div><small>WORKSPACE / ALL AGENTS</small><h1>Outcome monitor</h1></div>
+      <button onClick={reload}>Refresh ↻</button>
     </div>
-  );
+    {loading?<Loading/>:error?<ErrorState message={error} onRetry={reload}/>:m?.total_runs?
+      <>
+      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr] mb-4">
+        <div className="panel">
+          <small>SUCCESS RATES / {m.total_runs} RUNS</small>
+          {[["Agent claim",m.apparent_success_rate],["Independently verified",m.verified_success_rate]].map(([name,value],i)=>
+            <div className="mt-5" key={name}>
+              <div className="flex items-center justify-between">{name}<strong className="text-2xl">{pct(Number(value))}</strong></div>
+              <div className="track"><div style={{width:Number(value)*100+"%",background:i?"#56dfbb":"#8faafe"}}/></div>
+            </div>)}
+        </div>
+        <div className="panel highlight">
+          <small>FALSE COMPLETIONS</small>
+          <div className="text-5xl tracking-tight font-semibold mt-5 mb-3 text-rose-300">{pct(m.false_completion_rate)}</div>
+          <p>Share of success claims that failed verification or stayed unresolved.</p>
+          <Link href="/runs">Investigate runs →</Link>
+        </div>
+      </div>
+      <div className="panel mb-5">
+        <div className="flex flex-wrap justify-between gap-2"><strong>Recent outcomes</strong><small>Last {data?.runs.length} · newest on right</small></div>
+        <div className="strip">{data?.runs.slice().reverse().map(r=><Link key={r.run_id} href={"/runs/"+r.run_id} data-state={r.final_outcome} aria-label={r.task_id+" "+r.final_outcome} title={r.task_id+" / "+r.scenario+" / "+r.final_outcome}/>)}</div>
+        <div className="flex flex-wrap gap-4">{Object.entries(m.outcome_counts??{}).map(([k,v])=><span key={k}><StatusPill value={k} kind="outcome"/> {v}</span>)} <span className="ml-auto">{m.recovered_runs} recovered · all runs</span></div>
+      </div>
+      </>:<div className="panel mb-5">
+        <h2 className="text-xl">Did the write actually persist?</h2>
+        <p>Try profile_name with fail_backend_write. Compare the success banner against the stored record.</p>
+        <Link href="/benchmarks">Or start with the reference benchmark →</Link>
+      </div>}
+    <TriggerRun onDone={reload}/>
+  </section>
 }

@@ -23,6 +23,7 @@ from benchmark.tasks import BenchmarkTask, default_catalog
 from engine.execution.context import RunContext
 from engine.models import Outcome
 from engine.orchestrator import Orchestrator
+from engine.orchestrator.result import RunResult
 from environments.demo_app import Scenario, create_app
 from environments.demo_app.wiring import demo_sources
 
@@ -39,8 +40,9 @@ def scripted_factory(base_url: str, client: httpx.AsyncClient) -> AgentAdapter:
 
 def browser_factory(base_url: str, client: httpx.AsyncClient) -> AgentAdapter:
     """The browser agent (trusts the on-screen banner), driven browser-free."""
-    return BrowserUiAdapter(driver=HttpxPageDriver(base_url=base_url, client=client),
-                            base_url=base_url)
+    return BrowserUiAdapter(
+        driver=HttpxPageDriver(base_url=base_url, client=client), base_url=base_url
+    )
 
 
 @dataclass
@@ -74,16 +76,16 @@ class BenchmarkRunner:
         self.adapter_factory = adapter_factory
 
     async def run(self) -> list[BenchmarkRecord]:
-        tmpdir = tempfile.mkdtemp(prefix="aoie_bench_")
-        db_path = str(Path(tmpdir) / "demo.sqlite")
-        app = create_app(db_path=db_path, timeout_delay_s=1.5)
-        transport = httpx.ASGITransport(app=app)
-        records: list[BenchmarkRecord] = []
-        async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
-            for task in self.tasks:
-                for scenario in task.scenarios:
-                    records.append(await self._run_one(client, db_path, task, scenario))
-        return records
+        with tempfile.TemporaryDirectory(prefix="aoie_bench_") as tmpdir:
+            db_path = str(Path(tmpdir) / "demo.sqlite")
+            app = create_app(db_path=db_path, timeout_delay_s=1.5)
+            transport = httpx.ASGITransport(app=app)
+            records: list[BenchmarkRecord] = []
+            async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
+                for task in self.tasks:
+                    for scenario in task.scenarios:
+                        records.append(await self._run_one(client, db_path, task, scenario))
+            return records
 
     async def _run_one(
         self,
@@ -117,28 +119,30 @@ class BenchmarkRunner:
         adapter = self.adapter_factory(BASE_URL, client)
         result = await Orchestrator(adapter).run(ctx)
 
-        gt = GROUND_TRUTH[scenario]
-        verified = result.final_outcome.outcome is Outcome.VERIFIED
-        caught = gt is GroundTruth.FAILED and not verified
-        correct = verified == (gt is GroundTruth.SUCCEEDED)
-        latency = result.rounds[0].report.total_latency_ms if result.rounds else 0
+        return build_record(result, scenario)
 
-        return BenchmarkRecord(
-            task_id=task.task_id,
-            scenario=scenario.value,
-            adapter_name=adapter.name,
-            ground_truth=gt.value,
-            agent_claimed_success=result.agent_claim.claimed_success,
-            aoie_outcome=result.final_outcome.outcome.value,
-            failure_class=(
-                result.final_outcome.failure_class.value
-                if result.final_outcome.failure_class
-                else None
-            ),
-            false_completion=result.false_completion,
-            recovered=result.recovered,
-            recovery_attempts=result.recovery_history.count,
-            verification_latency_ms=latency,
-            caught=caught,
-            correct=correct,
-        )
+
+def build_record(result: RunResult, scenario: Scenario) -> BenchmarkRecord:
+    gt = GROUND_TRUTH[scenario]
+    verified = result.final_outcome.outcome is Outcome.VERIFIED
+    caught = gt is GroundTruth.FAILED and not verified
+    correct = verified == (gt is GroundTruth.SUCCEEDED)
+    latency = result.rounds[0].report.total_latency_ms if result.rounds else 0
+
+    return BenchmarkRecord(
+        task_id=result.task_id,
+        scenario=scenario.value,
+        adapter_name=result.adapter_name,
+        ground_truth=gt.value,
+        agent_claimed_success=result.agent_claim.claimed_success,
+        aoie_outcome=result.final_outcome.outcome.value,
+        failure_class=(
+            result.final_outcome.failure_class.value if result.final_outcome.failure_class else None
+        ),
+        false_completion=result.false_completion,
+        recovered=result.recovered,
+        recovery_attempts=result.recovery_history.count,
+        verification_latency_ms=latency,
+        caught=caught,
+        correct=correct,
+    )

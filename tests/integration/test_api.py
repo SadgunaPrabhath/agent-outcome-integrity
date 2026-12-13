@@ -28,9 +28,7 @@ def test_catalog_lists_tasks_and_scenarios(client):
 
 
 def test_run_false_completion_flows_through_api(client):
-    resp = client.post(
-        "/runs", json={"task_id": "profile_name", "scenario": "fail_backend_write"}
-    )
+    resp = client.post("/runs", json={"task_id": "profile_name", "scenario": "fail_backend_write"})
     assert resp.status_code == 200
     result = resp.json()
     assert result["agent_claim"]["claimed_success"] is True
@@ -65,3 +63,27 @@ def test_metrics_aggregate(client):
 
 def test_unknown_task_404(client):
     assert client.post("/runs", json={"task_id": "nope", "scenario": "none"}).status_code == 404
+
+
+def test_filtered_history(client):
+    for scenario in ["none", "fail_backend_write"]:
+        client.post("/runs", json={"task_id": "profile_name", "scenario": scenario})
+    assert client.get("/runs?limit=1").json()["total"] == 2
+    result = client.get("/runs?q=PROFILE&flagged=true&outcome=FAILED").json()
+    assert result["total"] == 1 and result["runs"][0]["false_completion"]
+    assert client.get("/runs?q=%25").json()["total"] == 0
+    assert client.get("/runs?offset=-1").status_code == 422
+    assert client.get("/runs?limit=201").status_code == 422
+
+
+def test_suite_publishes_fresh_report(client, monkeypatch):
+    from apps.api import main
+
+    task = main.default_catalog()[0]
+    monkeypatch.setattr(main, "default_catalog", lambda: [task])
+    metrics = client.post("/benchmark/run").json()
+    report = client.get("/benchmark/latest").json()
+    assert report["source"] == "local" and report["metrics"] == metrics
+    assert (
+        len(report["records"]) == len(task.scenarios) == client.get("/metrics").json()["total_runs"]
+    )

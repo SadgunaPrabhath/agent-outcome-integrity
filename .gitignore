@@ -13,7 +13,7 @@ venv/
 *.db
 aoie.db
 evidence_store/
-runs/
+/runs/
 reports/*.json
 # Per-run benchmark snapshots are noise; only the *latest.{md,json} are tracked.
 benchmark/reports/benchmark_*.json

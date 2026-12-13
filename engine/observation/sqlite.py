@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 from engine.execution.context import StateSource
@@ -40,9 +41,9 @@ class SqliteStateSource(StateSource):
     def _read_sync(self, pc: Postcondition, target: TargetRef) -> Observation:
         collection = target.locator.get("collection", target.entity)
         record_id = target.locator.get("record_id", target.entity_id or "")
-        src = f"db:{self.db_path}#{collection}/{record_id}"
+        src = f"db:{Path(self.db_path).name}#{collection}/{record_id}"
         try:
-            conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
+            conn = sqlite3.connect(f"{Path(self.db_path).resolve().as_uri()}?mode=ro", uri=True)
             conn.row_factory = sqlite3.Row
             try:
                 if pc.type is PostconditionType.COUNT_EQUALS:
