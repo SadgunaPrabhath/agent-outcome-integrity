@@ -12,9 +12,33 @@ For example, an agent may click **Save** and see a success message while the ser
 
 [Start locally](#quick-start) · [Verify your own data](#verify-an-external-update) · [Inspect the benchmark](benchmark/reports/latest.md) · [Architecture](#architecture)
 
+## Review in two minutes
+
+[Download the source and offline report](https://github.com/SadgunaPrabhath/agent-outcome-integrity/archive/refs/heads/main.zip). Extract the archive and open **Review.html** in a browser. Expand either table and select the disagreement filter. The four amber rows in each suite show where a stale API read conflicted with a successful database write.
+
+| Controlled experiment | Cases | Success claims | Verified | Ground-truth match |
+| --- | ---: | ---: | ---: | ---: |
+| Scripted HTTP | 41 | 29 | 10 | 37/41 |
+| Simulated browser form | 32 | 24 | 8 | 28/32 |
+
+The suites share scenarios. The form benchmark uses an HTTP driver. A separate live Chromium test checks actual browser interaction, network capture and screenshot decoding.
+
+## Protected local launch
+
+Install Python 3.11 or 3.12 and Node.js 22 with npm. From the extracted repository, run these commands inside a virtual environment.
+
+```bash
+python -m pip install -e ".[dev]"
+python launch.py
+```
+
+The launcher installs missing dashboard dependencies, builds the UI, starts both services on loopback and prints a new operator token. Open [the dashboard](http://127.0.0.1:3000), enter that token and keep the terminal private. Refresh or select **Lock workspace** to clear the browser's in-memory credential. Stop with Ctrl+C to invalidate the token. Saved runs remain in the local SQLite database.
+
+For API clients, send the token via the `Authorization: Bearer <token>` header. Only the health check is public in protected mode. The interactive API docs in the development setup below are intended for local use without a token.
+
 ## Try a false completion
 
-1. Run `docker compose up --build` or use the native setup below. Open [Overview](http://localhost:3000).
+1. Start the protected launcher above.
 2. Select **profile_name** and **fail_backend_write**. Click **Run**. Compare the positive UI signal with the failed API and database checks.
 3. Export the run as JSON. Repeat with **none** and compare the two run IDs under **Runs**.
 4. Open **Benchmarks** and run the suite. The packaged reference is replaced in the UI by the latest completed local suite. Overview totals include all saved activity, including manual runs.
@@ -33,7 +57,7 @@ Use `--save` only for non-sensitive records to include the check in the dashboar
 
 ## Operating scope
 
-Designed for a single trusted operator. Keep the unauthenticated API and dashboard on loopback. Run one API worker for the benchmark lock. The dashboard launches controlled tasks only. External checks run locally via Python. Before shared hosting, add authentication, access controls, retention limits and worker coordination.
+Designed for one trusted operator per instance. The native development commands and Compose setup below use an open local API by default. Keep all services on loopback. Use one API worker for the benchmark lock. The dashboard launches controlled tasks. External checks run locally via Python. Separate operators need separate databases and instances. Shared hosting would require identity management, authorization, TLS, retention policies and worker coordination.
 
 Search saved runs with `GET /runs?q=profile&flagged=true&limit=20&offset=0`. Filter by `outcome` to narrow the result. The response contains the matching total and up to 200 summaries. Open [API documentation](http://localhost:8000/docs) for the full contract.
 
@@ -134,7 +158,7 @@ In a second terminal, from the repository root:
 
 ```powershell
 Set-Location apps\dashboard
-npm install
+npm ci
 npm run dev
 ```
 
@@ -189,8 +213,8 @@ This makes every false-completion scenario reproducible and the benchmark determ
 | API | read-back endpoint | ✅ | independent of the mutation response |
 | Network | mutation response | ❌ | a `200` can be optimistic |
 | DOM | rendered/optimistic UI | ❌ | what the user/agent *sees* |
-| Visual | screenshots | ❌ | roadmap |
-| Semantic | LLM interpretation | ❌ | last resort, roadmap |
+| Visual | screenshots | ❌ | optional perceptual comparison |
+| Semantic | LLM interpretation | ❌ | optional heuristic or LLM judge |
 
 Details: [`docs/verification/methods.md`](docs/verification/methods.md).
 
@@ -243,6 +267,19 @@ Apparent success · Verified success · **False completion rate** · Partial com
 The dashboard includes Overview, Runs, Run Detail, Verification, Benchmarks, and Failure Analysis pages. Run Detail brings together the agent's claim, AOIE's verdict, execution timeline, verifier results, evidence, and any recovery attempt.
 
 ---
+
+## Reproduce the submission
+
+Run in a clean development environment with no operator token set. The output directory below keeps generated evidence separate from the packaged reference.
+
+```bash
+python -m pytest -q
+python -m scripts.run_benchmark --out review-data
+python -m scripts.run_benchmark --adapter browser --out review-data
+python make_review.py review-data
+```
+
+For the optional Chromium proof, install `python -m pip install -e ".[browser]"` and `python -m playwright install chromium --only-shell`. Start the synthetic demo on loopback in a separate terminal with `python -m uvicorn environments.demo_app.app:create_app --factory --host 127.0.0.1 --port 8137`. Run `python -m pytest -q -m live tests/manual/test_playwright_live.py`. Use a fresh demo database and stop the server afterwards.
 
 ## Research questions
 
