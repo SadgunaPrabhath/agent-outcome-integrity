@@ -16,6 +16,9 @@ import type {
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") || "http://localhost:8000";
 
+let operatorToken = "";
+export function authorize(token: string) { operatorToken = token; }
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -32,6 +35,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         "Content-Type": "application/json",
+        ...(operatorToken ? { Authorization: "Bearer " + operatorToken } : {}),
         ...(init?.headers || {}),
       },
       cache: "no-store",
@@ -61,6 +65,7 @@ export const api = {
   search: (params: URLSearchParams) =>
     request<{runs: RunSummary[], total: number}>(`/runs?${params}`),
 
+  access: () => request<{ protected: boolean }>("/access"),
   health: () => request<{ status: string }>("/healthz"),
 
   catalog: () => request<Catalog>("/catalog"),

@@ -12,14 +12,17 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 
@@ -53,6 +56,25 @@ def create_api_app() -> FastAPI:
         description="Independent outcome-verification and recovery layer for AI agents.",
         lifespan=_lifespan,
     )
+    token = os.environ.get("AOIE_API_TOKEN")
+    if token is not None and (len(token) < 32 or not token.isascii() or not token.isalnum()):
+        raise ValueError("AOIE_API_TOKEN requires at least 32 ASCII letters or digits")
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        if request.url.path != "/healthz" and token is not None:
+            supplied = request.headers.get("authorization", "").encode()
+            if not secrets.compare_digest(supplied, f"Bearer {token}".encode()):
+                return JSONResponse(
+                    {"detail": "Operator token required"},
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
+                )
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
@@ -63,6 +85,10 @@ def create_api_app() -> FastAPI:
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/access")
+    def access() -> dict[str, bool]:
+        return {"protected": token is not None}
 
     @app.get("/catalog")
     def catalog() -> dict[str, Any]:
