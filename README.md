@@ -1,5 +1,18 @@
 # Agent Outcome Integrity Engine (AOIE)
 
+## Verify an evidence batch
+
+[Policy gate](engine/gate.py) · [Regression tests](tests/unit/test_gate.py)
+
+After installation, run `python -m engine.gate` and pass this JSON on standard input.
+
+```json
+{"checks":["saved"],"quorum":2,"max_age_ms":5000,"observations":[{"check":"saved","source":"api","status":"PASS","age_ms":40},{"check":"saved","source":"database","status":"PASS","age_ms":10}]}
+```
+
+This returns VERIFIED. Increase the second age to 5001 and the quorum fails. The CLI exits with 0 for verification, 1 for a withheld result and 2 for invalid input. Keep the policy and observations under application control. The gate trusts observer identity and timing. It cannot authenticate agent-supplied evidence or execute retries. Run `python -m pytest tests/unit/test_gate.py -q` with the dev extra.
+
+
 **Independent outcome verification and safe recovery for tool-using agents.**
 
 AOIE checks whether an agent's claimed action actually changed persistent state. It compares expected postconditions with independent observations, classifies the result, records supporting evidence, and retries only when failure is known and the action is safe to repeat. AOIE wraps agents; it does not replace them.
